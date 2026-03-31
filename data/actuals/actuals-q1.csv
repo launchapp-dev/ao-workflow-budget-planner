@@ -1,0 +1,35 @@
+department_code,cost_center,gl_account,description,actual_amount,period,notes
+ENG,CC-1000,610000,Engineering Salaries & Wages,1925000,2026-Q1,3 hires onboarded early in Q1
+ENG,CC-1000,611000,Engineering Bonuses & Incentives,187500,2026-Q1,On plan
+ENG,CC-1000,612000,Payroll Taxes & Benefits (ENG),519750,2026-Q1,Reflects higher headcount
+ENG,CC-1000,613000,Stock-Based Compensation (ENG),375000,2026-Q1,On plan
+ENG,CC-1001,614000,Contractor & Consulting Fees,198000,2026-Q1,Extended contracts due to delayed FTE hires
+ENG,CC-1001,700000,Software Subscriptions & Dev Tools,97500,2026-Q1,New monitoring tool added
+ENG,CC-1001,701000,Engineering Infrastructure (non-COGS),45000,2026-Q1,On plan
+ENG,CC-1002,702000,Engineering Training & Conferences,12000,2026-Q1,Under plan; two conferences cancelled
+ENG,CC-1002,615000,Recruiting & Relocation (ENG),95000,2026-Q1,More recruiting agency fees than planned
+MKT,CC-2000,610000,Marketing Salaries & Wages,270000,2026-Q1,On plan
+MKT,CC-2000,611000,Marketing Bonuses & Incentives,27000,2026-Q1,On plan
+MKT,CC-2000,612000,Payroll Taxes & Benefits (MKT),72900,2026-Q1,On plan
+MKT,CC-2001,720000,Demand Generation & Advertising,428000,2026-Q1,Pulled forward spend from Q2 for early pipeline build
+MKT,CC-2001,721000,Events & Sponsorships,45000,2026-Q1,Slightly under; one sponsorship pushed to Q2
+MKT,CC-2001,722000,Content & Creative Production,40000,2026-Q1,On plan
+MKT,CC-2001,723000,Marketing Software & Tools,25000,2026-Q1,On plan
+MKT,CC-2000,615000,Recruiting & Relocation (MKT),18000,2026-Q1,One offer accepted with relocation package
+SLS,CC-3000,400000,Software License Revenue,2175000,2026-Q1,Below plan; two large deals pushed to Q2
+SLS,CC-3001,410000,Professional Services Revenue,415000,2026-Q1,Slightly above plan; strong Q4'25 carryover
+SLS,CC-3000,610000,Sales Salaries & Wages,630000,2026-Q1,On plan
+SLS,CC-3000,611000,Sales Incentive Compensation,315000,2026-Q1,On plan
+SLS,CC-3000,612000,Payroll Taxes & Benefits (SLS),170100,2026-Q1,On plan
+SLS,CC-3001,741000,Sales Commissions & Quota Costs,217500,2026-Q1,Lower commissions; tracks revenue shortfall
+SLS,CC-3001,740000,Sales Travel & Entertainment,72000,2026-Q1,Exec customer trips; above plan
+SLS,CC-3002,742000,Sales Software & CRM,30000,2026-Q1,On plan
+SLS,CC-3002,615000,Recruiting & Relocation (SLS),35000,2026-Q1,On plan
+OPS,CC-4000,500000,Cloud Infrastructure COGS,615000,2026-Q1,Slightly above; new customer onboarding spike
+OPS,CC-4000,510000,Professional Services COGS,195000,2026-Q1,Slightly below; PS margin healthy
+OPS,CC-4000,610000,Operations Salaries & Wages,450000,2026-Q1,On plan
+OPS,CC-4000,612000,Payroll Taxes & Benefits (OPS),121500,2026-Q1,On plan
+OPS,CC-4001,760000,Facilities & Real Estate,125000,2026-Q1,On plan
+OPS,CC-4001,761000,IT Infrastructure & Security,93000,2026-Q1,Emergency security tooling purchase
+OPS,CC-4001,762000,Office Supplies & Equipment,11000,2026-Q1,Under plan; WFH continues
+OPS,CC-4000,800000,Computer Equipment (CapEx),48000,2026-Q1,Laptop refresh slightly under plan

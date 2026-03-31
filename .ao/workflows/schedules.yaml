@@ -1,0 +1,14 @@
+schedules:
+  # Monthly actuals vs. budget report — runs on the 2nd of every month at 7am UTC
+  # (First business day is typically the 1st or 2nd; the 2nd ensures actuals are available)
+  - id: monthly-actuals-report
+    cron: "0 7 2 * *"
+    workflow_ref: monthly-actuals-report
+    enabled: true
+
+  # Annual budget planning cycle — runs on October 1st at 8am UTC
+  # Triggers the full budget-variance workflow for annual plan submissions
+  - id: annual-budget-cycle
+    cron: "0 8 1 10 *"
+    workflow_ref: budget-variance
+    enabled: true

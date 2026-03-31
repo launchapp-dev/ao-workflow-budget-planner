@@ -1,0 +1,9 @@
+department_code,cost_center,gl_account,description,q1_budget,q2_budget,q3_budget,q4_budget,annual_budget,headcount,notes
+MKT,CC-2000,610000,Marketing Salaries & Wages,270000,270000,270000,292500,1102500,18,
+MKT,CC-2000,611000,Marketing Bonuses & Incentives,27000,27000,27000,29250,110250,,
+MKT,CC-2000,612000,Payroll Taxes & Benefits (MKT),72900,72900,72900,78975,297675,,Blended 27% rate
+MKT,CC-2001,720000,Demand Generation & Advertising,350000,450000,300000,500000,1600000,,Q2 product launch campaign; Q4 holiday push
+MKT,CC-2001,721000,Events & Sponsorships,50000,150000,50000,100000,350000,,Dreamforce Q3; virtual summit Q2
+MKT,CC-2001,722000,Content & Creative Production,40000,40000,40000,40000,160000,,Video production, design agency retainer
+MKT,CC-2001,723000,Marketing Software & Tools,25000,25000,25000,25000,100000,,HubSpot, Marketo, Salesforce Marketing Cloud
+MKT,CC-2000,615000,Recruiting & Relocation (MKT),15000,10000,0,0,25000,,Two open roles targeted for Q1

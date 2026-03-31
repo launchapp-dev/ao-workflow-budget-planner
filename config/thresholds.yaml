@@ -1,0 +1,31 @@
+# Budget variance thresholds — items exceeding these are flagged for deep analysis
+
+# Absolute dollar threshold (any variance above this is flagged regardless of %)
+absolute_threshold: 50000
+
+# Percentage thresholds by category
+percentage_threshold_opex: 10.0          # OPEX: flag if >10% over or under budget
+percentage_threshold_headcount: 5.0      # Headcount GL (610000-619999): flag if >5%
+percentage_threshold_revenue: 5.0        # Revenue GL (400000-499999): flag if >5%
+percentage_threshold_cogs: 8.0           # COGS GL (500000-599999): flag if >8%
+percentage_threshold_capital: 15.0       # CapEx GL (800000-899999): flag if >15%
+
+# Materiality tiers for analysis prioritization
+materiality:
+  high:
+    absolute: 200000                     # $200K+ absolute variance
+    percentage: 20.0                     # 20%+ percentage variance
+  medium:
+    absolute: 50000                      # $50K–$200K absolute variance
+    percentage: 10.0                     # 10–20% percentage variance
+  # LOW = flagged but below medium thresholds
+
+# Escalation rules
+escalation:
+  board_communication_revenue_decline_pct: 10.0   # Revenue REVISE-DOWN > 10% → board comms
+  cfo_ebitda_impact_pct: 2.0                       # Total EBITDA impact > 2% → CFO escalation
+  reforecast_min_lines: 3                          # ≥ 3 lines needing >5% revision → reforecast
+  reforecast_min_revision_pct: 5.0
+
+# Prior-year comparison
+prior_year_increase_warning_pct: 50.0    # Flag line items >50% above prior year without note

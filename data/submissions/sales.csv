@@ -1,0 +1,10 @@
+department_code,cost_center,gl_account,description,q1_budget,q2_budget,q3_budget,q4_budget,annual_budget,headcount,notes
+SLS,CC-3000,400000,Software License Revenue,2500000,3000000,3200000,4500000,13200000,,Q4 weighted per historical close pattern
+SLS,CC-3001,410000,Professional Services Revenue,400000,500000,500000,600000,2000000,,PS attach rate 15% of new ARR
+SLS,CC-3000,610000,Sales Salaries & Wages,630000,630000,630000,682500,2572500,42,Includes 6 new AEs targeted for Q4
+SLS,CC-3000,611000,Sales Incentive Compensation,315000,315000,315000,341250,1286250,,OTE at 50% variable
+SLS,CC-3000,612000,Payroll Taxes & Benefits (SLS),170100,170100,170100,184275,694575,,
+SLS,CC-3001,741000,Sales Commissions & Quota Costs,250000,300000,320000,450000,1320000,,1% of ACV booked; varies with revenue
+SLS,CC-3001,740000,Sales Travel & Entertainment,60000,70000,65000,75000,270000,,Customer visits, QBRs
+SLS,CC-3002,742000,Sales Software & CRM,30000,30000,30000,30000,120000,,Salesforce licenses, sales intelligence
+SLS,CC-3002,615000,Recruiting & Relocation (SLS),35000,20000,10000,45000,110000,,Q4 hires for AE class

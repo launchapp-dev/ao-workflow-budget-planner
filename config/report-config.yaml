@@ -1,0 +1,28 @@
+# Executive report configuration
+
+company_name: "Acme Corp"
+fiscal_year: 2026
+reporting_currency: USD
+currency_symbol: "$"
+
+# Report recipients (informational — used by agents to address reports appropriately)
+primary_audience: CFO
+secondary_audience: [CEO, Board, Finance Team]
+
+# Executive summary display preferences
+display:
+  # Number of top material variances to feature in the executive section
+  top_variances_count: 5
+  # Dollar format: "standard" ($1,234,567.89) or "thousands" ($1,235K) or "millions" ($1.2M)
+  dollar_format: thousands
+  # Percentage decimal places
+  pct_decimals: 1
+
+# Thresholds for executive flags
+executive_flags:
+  # Total company revenue variance % that triggers "Revenue Warning" flag
+  revenue_warning_pct: -3.0
+  # Total OPEX variance % that triggers "Cost Overrun" flag
+  opex_overrun_pct: 5.0
+  # EBITDA margin vs plan (points) that triggers "EBITDA Alert"
+  ebitda_alert_points: -2.0

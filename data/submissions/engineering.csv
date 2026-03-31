@@ -1,0 +1,10 @@
+department_code,cost_center,gl_account,description,q1_budget,q2_budget,q3_budget,q4_budget,annual_budget,headcount,notes
+ENG,CC-1000,610000,Engineering Salaries & Wages,1875000,1875000,1962500,1962500,7675000,75,FY2026 plan includes 10 new hires in Q3
+ENG,CC-1000,611000,Engineering Bonuses & Incentives,187500,187500,196250,196250,767500,,Annual bonus pool at 10% of base salary
+ENG,CC-1000,612000,Payroll Taxes & Benefits (ENG),506250,506250,529875,529875,2072250,,Blended rate 27% of total comp
+ENG,CC-1000,613000,Stock-Based Compensation (ENG),375000,375000,392500,392500,1535000,,Options vesting schedule per grant agreements
+ENG,CC-1001,614000,Contractor & Consulting Fees,125000,100000,75000,75000,375000,,Reduced as FTE hires ramp in Q2-Q3
+ENG,CC-1001,700000,Software Subscriptions & Dev Tools,95000,95000,95000,95000,380000,,GitHub Enterprise, Datadog, Snyk, PagerDuty
+ENG,CC-1001,701000,Engineering Infrastructure (non-COGS),45000,45000,45000,45000,180000,,Dev and staging environment costs
+ENG,CC-1002,702000,Engineering Training & Conferences,15000,25000,15000,45000,100000,,AWS re:Invent Q4; QConf Q2
+ENG,CC-1002,615000,Recruiting & Relocation (ENG),80000,60000,40000,20000,200000,,Front-loaded for Q1-Q2 hiring push

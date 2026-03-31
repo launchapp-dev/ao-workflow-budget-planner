@@ -1,0 +1,110 @@
+# Corporate cost center hierarchy and GL account chart of accounts
+
+company:
+  name: "Acme Corp"
+  fiscal_year: 2026
+  reporting_currency: USD
+
+# Business unit → department hierarchy
+business_units:
+  - id: TECH
+    name: "Technology"
+    departments: [ENG]
+  - id: GTM
+    name: "Go-to-Market"
+    departments: [MKT, SLS]
+  - id: CORP
+    name: "Corporate"
+    departments: [FIN, HR, EXEC, OPS]
+
+# Department definitions
+departments:
+  ENG:
+    name: "Engineering"
+    cost_centers: ["CC-1000", "CC-1001", "CC-1002"]
+    primary_gl_ranges: ["610000-619999", "700000-719999"]
+    headcount_plan: 85
+  MKT:
+    name: "Marketing"
+    cost_centers: ["CC-2000", "CC-2001"]
+    primary_gl_ranges: ["610000-619999", "720000-739999"]
+    headcount_plan: 18
+  SLS:
+    name: "Sales"
+    cost_centers: ["CC-3000", "CC-3001", "CC-3002"]
+    primary_gl_ranges: ["400000-499999", "610000-619999", "740000-759999"]
+    headcount_plan: 42
+  OPS:
+    name: "Operations"
+    cost_centers: ["CC-4000", "CC-4001"]
+    primary_gl_ranges: ["500000-599999", "610000-619999", "760000-779999"]
+    headcount_plan: 30
+  FIN:
+    name: "Finance"
+    cost_centers: ["CC-5000"]
+    primary_gl_ranges: ["610000-619999", "780000-789999"]
+    headcount_plan: 10
+  HR:
+    name: "Human Resources"
+    cost_centers: ["CC-5100"]
+    primary_gl_ranges: ["610000-619999", "790000-799999"]
+    headcount_plan: 8
+  EXEC:
+    name: "Executive"
+    cost_centers: ["CC-5200"]
+    primary_gl_ranges: ["610000-619999", "700000-709999"]
+    headcount_plan: 5
+
+# GL Account chart of accounts
+gl_accounts:
+  # Revenue (4xxxxx)
+  "400000": { name: "Software License Revenue", category: Revenue }
+  "410000": { name: "Professional Services Revenue", category: Revenue }
+  "420000": { name: "Managed Services Revenue", category: Revenue }
+  "490000": { name: "Revenue Returns & Allowances", category: Revenue, contra: true }
+
+  # COGS (5xxxxx)
+  "500000": { name: "Cloud Infrastructure COGS", category: COGS }
+  "510000": { name: "Professional Services COGS", category: COGS }
+  "520000": { name: "Third-Party Licenses COGS", category: COGS }
+
+  # Personnel / Headcount (61xxxx)
+  "610000": { name: "Salaries & Wages", category: Personnel }
+  "611000": { name: "Bonus & Incentive Compensation", category: Personnel }
+  "612000": { name: "Payroll Taxes & Benefits", category: Personnel }
+  "613000": { name: "Stock-Based Compensation", category: Personnel }
+  "614000": { name: "Contractor & Consulting Fees", category: Personnel }
+  "615000": { name: "Recruiting & Relocation", category: Personnel }
+
+  # Engineering OPEX (7xxxxx)
+  "700000": { name: "Software Subscriptions & Tools", category: OPEX }
+  "701000": { name: "Engineering Infrastructure", category: OPEX }
+  "702000": { name: "Engineering Training & Conferences", category: OPEX }
+
+  # Marketing OPEX (72xxxx)
+  "720000": { name: "Demand Generation & Advertising", category: OPEX }
+  "721000": { name: "Events & Sponsorships", category: OPEX }
+  "722000": { name: "Content & Creative Production", category: OPEX }
+  "723000": { name: "Marketing Software & Tools", category: OPEX }
+
+  # Sales OPEX (74xxxx)
+  "740000": { name: "Sales Travel & Entertainment", category: OPEX }
+  "741000": { name: "Sales Commissions & Quota Costs", category: OPEX }
+  "742000": { name: "Sales Software & CRM", category: OPEX }
+
+  # Operations OPEX (76xxxx)
+  "760000": { name: "Facilities & Real Estate", category: OPEX }
+  "761000": { name: "IT Infrastructure & Security", category: OPEX }
+  "762000": { name: "Office Supplies & Equipment", category: OPEX }
+
+  # G&A OPEX (78xxxx-79xxxx)
+  "780000": { name: "Finance & Accounting Fees", category: OPEX }
+  "781000": { name: "Legal & Compliance", category: OPEX }
+  "790000": { name: "HR Programs & Benefits Administration", category: OPEX }
+
+  # Capital Expenditure (8xxxxx)
+  "800000": { name: "Computer Equipment (CapEx)", category: Capital }
+  "810000": { name: "Leasehold Improvements", category: Capital }
+
+  # Intercompany (9xxxxx)
+  "900000": { name: "Intercompany Allocations", category: Intercompany }

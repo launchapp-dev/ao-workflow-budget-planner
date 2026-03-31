@@ -1,0 +1,470 @@
+phases:
+  # ─── budget-variance workflow phases ──────────────────────────────────────────
+
+  init-run:
+    mode: command
+    capabilities:
+      mutates_state: true
+      writes_files: true
+    command:
+      program: bash
+      args:
+        - "-c"
+        - |
+          set -euo pipefail
+
+          mkdir -p output/reports output/forecasts data/normalized
+
+          # Initialize audit log if missing
+          [ -f "data/run-log.json" ] || echo '[]' > data/run-log.json
+
+          # Generate run ID and record start
+          RUN_ID="budget-run-$(date +%Y%m%dT%H%M%S)"
+          PERIOD=$(date +%Y-%m)
+          python3 -c "
+          import json, datetime
+          log = json.load(open('data/run-log.json'))
+          log.append({
+            'run_id': '$RUN_ID',
+            'period': '$PERIOD',
+            'started_at': datetime.datetime.utcnow().isoformat() + 'Z',
+            'status': 'started'
+          })
+          json.dump(log, open('data/run-log.json', 'w'), indent=2)
+          print('Run ID: $RUN_ID | Period: $PERIOD')
+          "
+          echo "$RUN_ID" > data/.current-run-id
+          echo "$PERIOD" > data/.current-period
+          echo "Budget pipeline initialized."
+      cwd_mode: project_root
+      timeout_secs: 60
+
+  validate-submissions:
+    mode: agent
+    agent: intake-validator
+    directive: |
+      Validate all departmental budget submission files in data/submissions/.
+
+      Steps:
+      1. List all CSV files in data/submissions/ using filesystem MCP
+      2. For each CSV file, parse all rows and validate against these rules:
+         - Required columns present: department_code, cost_center, gl_account, description,
+           q1_budget, q2_budget, q3_budget, q4_budget, annual_budget, notes
+         - department_code must be one of: ENG, MKT, SLS, OPS, FIN, HR, EXEC
+         - gl_account must be a 6-digit number between 100000 and 999999
+         - annual_budget must equal q1_budget + q2_budget + q3_budget + q4_budget (±$1 rounding error)
+         - No quarterly value may be negative (unless gl_account starts with 4 — contra accounts)
+         - If gl_account is 610000–619999 (headcount): verify headcount column is a positive integer
+         - Lines with annual_budget > 1,000,000 must have a non-empty notes field
+      3. Read config/cost-centers.yaml for valid cost center codes and GL account ranges per department
+      4. For prior-year context, read data/actuals/actuals-prior-year.csv if it exists and flag
+         any line item that exceeds prior year by more than 50% without a note
+
+      Write output/validation-report.md with:
+      - Overall status: PASS or FAIL (FAIL if any department has blocking errors)
+      - Per-department summary: PASS/FAIL with row count and issue count
+      - Detailed issue list: row number, column, value, violation description
+      - Lines that PASS with warnings (>50% increase, no note — non-blocking)
+
+      If ALL departments pass, add a final line: "VALIDATION COMPLETE — READY FOR CONSOLIDATION"
+    capabilities:
+      mutates_state: true
+      writes_files: true
+
+  consolidate:
+    mode: command
+    capabilities:
+      mutates_state: true
+      writes_files: true
+    command:
+      program: python3
+      args:
+        - "-c"
+        - |
+          import csv, json, os, datetime
+          from collections import defaultdict
+
+          submissions_dir = 'data/submissions'
+          output_dir = 'output'
+          os.makedirs(output_dir, exist_ok=True)
+
+          # Load cost center hierarchy from config (simplified inline)
+          gl_categories = {
+            '4': 'Revenue',
+            '5': 'COGS',
+            '6': 'Personnel',
+            '7': 'OPEX',
+            '8': 'Capital',
+            '9': 'Intercompany',
+          }
+
+          # Consolidate all submission CSVs
+          consolidated = defaultdict(lambda: defaultdict(lambda: {
+            'q1': 0.0, 'q2': 0.0, 'q3': 0.0, 'q4': 0.0, 'annual': 0.0,
+            'departments': [], 'descriptions': []
+          }))
+          totals = {'q1': 0.0, 'q2': 0.0, 'q3': 0.0, 'q4': 0.0, 'annual': 0.0}
+          dept_totals = defaultdict(lambda: {'q1': 0.0, 'q2': 0.0, 'q3': 0.0, 'q4': 0.0, 'annual': 0.0})
+          row_count = 0
+
+          for fname in sorted(os.listdir(submissions_dir)):
+            if not fname.endswith('.csv'):
+              continue
+            with open(os.path.join(submissions_dir, fname), newline='') as f:
+              reader = csv.DictReader(f)
+              for row in reader:
+                dept = row.get('department_code', 'UNKNOWN')
+                gl = row.get('gl_account', '000000')
+                category = gl_categories.get(gl[0], 'Other')
+                key = (category, gl)
+                try:
+                  q1 = float(row.get('q1_budget', 0) or 0)
+                  q2 = float(row.get('q2_budget', 0) or 0)
+                  q3 = float(row.get('q3_budget', 0) or 0)
+                  q4 = float(row.get('q4_budget', 0) or 0)
+                  annual = float(row.get('annual_budget', 0) or 0)
+                except ValueError:
+                  continue
+                consolidated[category][gl]['q1'] += q1
+                consolidated[category][gl]['q2'] += q2
+                consolidated[category][gl]['q3'] += q3
+                consolidated[category][gl]['q4'] += q4
+                consolidated[category][gl]['annual'] += annual
+                if dept not in consolidated[category][gl]['departments']:
+                  consolidated[category][gl]['departments'].append(dept)
+                if row.get('description'):
+                  consolidated[category][gl]['descriptions'].append(row['description'])
+                dept_totals[dept]['q1'] += q1
+                dept_totals[dept]['q2'] += q2
+                dept_totals[dept]['q3'] += q3
+                dept_totals[dept]['q4'] += q4
+                dept_totals[dept]['annual'] += annual
+                totals['q1'] += q1
+                totals['q2'] += q2
+                totals['q3'] += q3
+                totals['q4'] += q4
+                totals['annual'] += annual
+                row_count += 1
+
+          # Write consolidated CSV
+          out_path = os.path.join(output_dir, 'consolidated-budget.csv')
+          with open(out_path, 'w', newline='') as f:
+            writer = csv.writer(f)
+            writer.writerow(['category', 'gl_account', 'q1_budget', 'q2_budget', 'q3_budget',
+                             'q4_budget', 'annual_budget', 'departments', 'description'])
+            for cat in sorted(consolidated):
+              for gl in sorted(consolidated[cat]):
+                d = consolidated[cat][gl]
+                desc = '; '.join(set(d['descriptions']))[:120] if d['descriptions'] else ''
+                writer.writerow([cat, gl,
+                  round(d['q1'], 2), round(d['q2'], 2), round(d['q3'], 2), round(d['q4'], 2),
+                  round(d['annual'], 2),
+                  ','.join(d['departments']), desc])
+
+          # Write JSON summary for downstream agents
+          summary = {
+            'generated_at': datetime.datetime.utcnow().isoformat() + 'Z',
+            'total_lines_processed': row_count,
+            'departments': list(dept_totals.keys()),
+            'company_totals': {k: round(v, 2) for k, v in totals.items()},
+            'by_department': {dept: {k: round(v, 2) for k, v in vals.items()}
+                              for dept, vals in dept_totals.items()},
+            'by_category': {cat: round(sum(consolidated[cat][gl]['annual']
+                              for gl in consolidated[cat]), 2)
+                            for cat in consolidated}
+          }
+          json.dump(summary, open('data/normalized/consolidation-summary.json', 'w'), indent=2)
+          print(f"Consolidated {row_count} lines from {len(dept_totals)} departments.")
+          print(f"Total company budget: Q1=${totals['q1']:,.0f} | Q2=${totals['q2']:,.0f} | "
+                f"Q3=${totals['q3']:,.0f} | Q4=${totals['q4']:,.0f} | Annual=${totals['annual']:,.0f}")
+          print(f"Output: {out_path}")
+      cwd_mode: project_root
+      timeout_secs: 120
+
+  calculate-variances:
+    mode: command
+    capabilities:
+      mutates_state: true
+      writes_files: true
+    command:
+      program: python3
+      args:
+        - "-c"
+        - |
+          import csv, json, os, datetime, yaml
+          from collections import defaultdict
+
+          # Load thresholds
+          thresh_file = 'config/thresholds.yaml'
+          try:
+            with open(thresh_file) as f:
+              import yaml
+              thresholds = yaml.safe_load(f)
+          except Exception:
+            thresholds = {
+              'absolute_threshold': 50000,
+              'percentage_threshold_opex': 10.0,
+              'percentage_threshold_headcount': 5.0,
+              'percentage_threshold_revenue': 5.0,
+            }
+
+          abs_thresh = thresholds.get('absolute_threshold', 50000)
+          pct_thresh_opex = thresholds.get('percentage_threshold_opex', 10.0)
+          pct_thresh_rev = thresholds.get('percentage_threshold_revenue', 5.0)
+
+          # Read consolidated budget
+          budget = {}
+          with open('output/consolidated-budget.csv', newline='') as f:
+            reader = csv.DictReader(f)
+            for row in reader:
+              key = row['gl_account']
+              budget[key] = {
+                'category': row['category'],
+                'gl_account': key,
+                'description': row.get('description', ''),
+                'departments': row.get('departments', ''),
+                'q1_budget': float(row.get('q1_budget', 0) or 0),
+                'q2_budget': float(row.get('q2_budget', 0) or 0),
+                'q3_budget': float(row.get('q3_budget', 0) or 0),
+                'q4_budget': float(row.get('q4_budget', 0) or 0),
+                'annual_budget': float(row.get('annual_budget', 0) or 0),
+              }
+
+          # Read actuals
+          actuals_file = 'data/actuals/actuals-q1.csv'
+          actuals = defaultdict(lambda: {'q1_actual': 0.0})
+          if os.path.exists(actuals_file):
+            with open(actuals_file, newline='') as f:
+              reader = csv.DictReader(f)
+              for row in reader:
+                gl = row.get('gl_account', '')
+                if gl:
+                  actuals[gl]['q1_actual'] += float(row.get('actual_amount', 0) or 0)
+
+          # Compute variances
+          variances = []
+          flagged = []
+          for gl, brow in budget.items():
+            actual_q1 = actuals[gl].get('q1_actual', 0.0)
+            budget_q1 = brow['q1_budget']
+            if budget_q1 == 0 and actual_q1 == 0:
+              continue
+            abs_var = actual_q1 - budget_q1
+            pct_var = ((abs_var / budget_q1) * 100) if budget_q1 != 0 else 0.0
+            cat = brow['category']
+            # Determine threshold
+            if cat == 'Revenue':
+              thresh_pct = pct_thresh_rev
+            else:
+              thresh_pct = pct_thresh_opex
+            is_flagged = abs(abs_var) > abs_thresh or abs(pct_var) > thresh_pct
+            ytd_actual = actual_q1  # Q1 only for now
+            run_rate = actual_q1 * 4  # annualized
+            variance_record = {
+              'gl_account': gl,
+              'category': cat,
+              'description': brow['description'],
+              'departments': brow['departments'],
+              'q1_budget': round(budget_q1, 2),
+              'q1_actual': round(actual_q1, 2),
+              'q1_variance_abs': round(abs_var, 2),
+              'q1_variance_pct': round(pct_var, 2),
+              'ytd_actual': round(ytd_actual, 2),
+              'annual_budget': round(brow['annual_budget'], 2),
+              'run_rate_annual': round(run_rate, 2),
+              'is_flagged': is_flagged,
+              'favorable': (cat == 'Revenue' and abs_var > 0) or (cat != 'Revenue' and abs_var < 0),
+            }
+            variances.append(variance_record)
+            if is_flagged:
+              flagged.append(variance_record)
+
+          # Write variance CSV
+          os.makedirs('output', exist_ok=True)
+          with open('output/variance-data.csv', 'w', newline='') as f:
+            if variances:
+              writer = csv.DictWriter(f, fieldnames=variances[0].keys())
+              writer.writeheader()
+              writer.writerows(variances)
+
+          # Write flagged items CSV
+          with open('output/flagged-items.csv', 'w', newline='') as f:
+            if flagged:
+              writer = csv.DictWriter(f, fieldnames=flagged[0].keys())
+              writer.writeheader()
+              writer.writerows(flagged)
+
+          # Write JSON summary
+          total_abs = sum(abs(v['q1_variance_abs']) for v in variances)
+          summary = {
+            'generated_at': datetime.datetime.utcnow().isoformat() + 'Z',
+            'total_lines': len(variances),
+            'flagged_count': len(flagged),
+            'total_absolute_variance': round(total_abs, 2),
+            'flagged_items': [f['gl_account'] for f in flagged],
+          }
+          json.dump(summary, open('data/normalized/variance-summary.json', 'w'), indent=2)
+          print(f"Variance calculation complete: {len(variances)} lines, {len(flagged)} flagged")
+          print(f"Total absolute variance: ${total_abs:,.0f}")
+      cwd_mode: project_root
+      timeout_secs: 120
+
+  analyze-variances:
+    mode: agent
+    agent: variance-analyst
+    directive: |
+      Perform deep variance analysis on the flagged budget items.
+
+      Read these files using filesystem MCP:
+      - output/variance-data.csv — all variance calculations
+      - output/flagged-items.csv — items exceeding thresholds requiring analysis
+      - data/normalized/consolidation-summary.json — company budget totals for context
+      - config/thresholds.yaml — threshold configuration (to understand why items are flagged)
+      - config/cost-centers.yaml — department structure and GL account mapping
+
+      Check memory MCP for prior period variance data (keys: "budget-planner:{prior-period}:*")
+      to identify recurring variances vs. one-time anomalies.
+
+      For each flagged item:
+      1. Determine if it is favorable or unfavorable (from is_flagged and favorable fields)
+      2. Classify the variance type:
+         - TIMING: Budget allocated to wrong period (look for opposite variance in adjacent period)
+         - VOLUME: Activity level different from planned (headcount, units, transactions)
+         - RATE/PRICE: Same volume at different unit cost or rate
+         - STRUCTURAL: Org change, new contract, cancelled project, M&A impact
+         - ONE-TIME: Non-recurring item not in original budget
+      3. Assess materiality:
+         - HIGH: Absolute variance > $200K OR percentage variance > 20%
+         - MEDIUM: Absolute variance $50K–$200K OR percentage variance 10–20%
+         - LOW: Below HIGH and MEDIUM thresholds but still flagged (absolute > configured threshold)
+      4. Check memory for prior-period pattern — classify as RECURRING if variance appeared in 2+ prior periods
+      5. Write a 2–4 sentence plain-English explanation of root cause
+      6. Recommend a specific action: adjust-forecast, initiate-recovery, accept-variance, escalate-to-management
+
+      Use sequential-thinking MCP for any item where the root cause is ambiguous (variance > $100K
+      but unclear if timing vs. structural).
+
+      Write output/variance-analysis.md with:
+      - Summary table: count by materiality (HIGH/MEDIUM/LOW), count by type, total $ at risk
+      - Detailed analysis per flagged item (sorted by |absolute variance| descending)
+      - Recurring variances section: list items that have appeared in 2+ periods
+      - Recommended actions summary: grouped by action type
+    capabilities:
+      mutates_state: true
+      writes_files: true
+
+  executive-summary:
+    mode: agent
+    agent: executive-writer
+    directive: |
+      Produce the CFO-ready executive budget variance report and quality-gate the analysis.
+
+      Read using filesystem MCP:
+      - output/variance-analysis.md — detailed variance analysis from variance-analyst
+      - output/variance-data.csv — all variance calculations with numbers
+      - output/flagged-items.csv — flagged items with amounts
+      - data/normalized/consolidation-summary.json — company budget totals and structure
+      - output/validation-report.md — submission validation results (for context)
+      - templates/executive-summary-template.md — use this as your formatting guide
+
+      Quality gate criteria — check for these before deciding verdict:
+      - Every flagged item with materiality HIGH must have a documented root cause in the analysis
+      - Every flagged item with materiality MEDIUM or HIGH must have a recommended action
+      - Revenue variance (if any) must have a specific business explanation
+      - Headcount variance must be reconciled to known hiring/attrition events if > 5 heads
+      - No more than 20% of flagged items can have root cause "UNKNOWN" or "TIMING" without sub-detail
+
+      Verdict:
+      - "advance": All HIGH and MEDIUM items have root causes and actions; report is complete
+      - "rework": List the specific gaps preventing advance (e.g., "Engineering OPEX $340K variance
+        has no root cause identified; Marketing headcount 8-person variance unexplained")
+
+      Report sections (write to output/executive-summary.md):
+      1. PERFORMANCE HEADLINE — one sentence
+      2. Q1 SCORECARD — table: Revenue (actual vs budget, %), OPEX (actual vs budget, %),
+         EBITDA ($, %), Headcount (actual vs plan)
+      3. TOP 5 MATERIAL VARIANCES — table: GL, Description, Budget, Actual, Variance $, Variance %,
+         Root Cause (2 sentences max), Action Required
+      4. FORECAST IMPACT — Updated full-year outlook based on Q1 run rate
+      5. DECISIONS REQUIRED — Specific items needing executive approval or board notification
+      6. DEPARTMENT SCORECARD — Appendix table with every department's total: budget vs actual vs variance
+
+      Write output/action-items.md with just the action items table:
+      | Priority | Item | Owner | Deadline | Expected Impact |
+
+      Output the decision contract JSON as the FINAL line of your response:
+      {"verdict": "advance|rework", "reasoning": "...", "high_materiality_count": N, "medium_materiality_count": N, "low_materiality_count": N, "total_flagged_variance_abs": 0.00}
+    capabilities:
+      mutates_state: true
+      writes_files: true
+    decision_contract:
+      required_fields: [verdict, reasoning, high_materiality_count, medium_materiality_count, low_materiality_count, total_flagged_variance_abs]
+
+  forecast-review:
+    mode: agent
+    agent: forecast-adjuster
+    directive: |
+      Review the executive summary and variance analysis to produce updated forecast recommendations.
+      Then persist this period's data to memory for future comparisons.
+
+      Read using filesystem MCP:
+      - output/executive-summary.md — approved executive summary
+      - output/variance-analysis.md — detailed variance analysis
+      - output/variance-data.csv — all variance numbers
+      - data/normalized/consolidation-summary.json — company budget totals
+      - config/cost-centers.yaml — GL account hierarchy
+      - data/.current-period — current reporting period (e.g., "2026-01")
+
+      Check memory MCP for prior-period forecasts to identify multi-period trends.
+
+      For each HIGH and MEDIUM materiality flagged item:
+      1. Retrieve prior period variance data from memory (key: "budget-planner:{prior}:{gl}") if available
+      2. Assess whether this is a one-time or recurring deviation
+      3. Recommend forecast action: MAINTAIN, REVISE-UP, REVISE-DOWN, DEFER, or ELIMINATE
+      4. Calculate the dollar impact of the recommended adjustment on the full-year forecast
+      5. Determine escalation flags:
+         - "reforecast-recommended" if ≥ 3 lines need revision > 5%
+         - "board-communication-required" if any revenue line needs REVISE-DOWN > 10%
+         - "escalate-to-cfo" if total EBITDA impact of adjustments > 2% of annual EBITDA budget
+
+      After analysis:
+      1. Write output/forecast-adjustments.md — narrative summary with recommendation per item
+      2. Write output/revised-forecast.csv — updated annual budget figures per GL account
+         Columns: gl_account, category, description, original_annual_budget, adjustment_amount,
+                  revised_annual_budget, adjustment_pct, rationale, action
+      3. Store current period data in memory MCP for each HIGH/MEDIUM item:
+         Key: "budget-planner:{period}:{gl_account}" → JSON with actuals, variance, action
+      4. Write output/reports/budget-variance-{period}.md — final consolidated report combining
+         executive summary, forecast adjustments, and action items into one shareable document
+    capabilities:
+      mutates_state: true
+      writes_files: true
+
+  # ─── monthly-actuals-report workflow phases ───────────────────────────────────
+
+  fetch-actuals:
+    mode: command
+    capabilities:
+      mutates_state: true
+      writes_files: true
+    command:
+      program: bash
+      args:
+        - "-c"
+        - |
+          set -euo pipefail
+          PERIOD=$(date +%Y-%m)
+          echo "Preparing actuals ingestion for period: $PERIOD"
+          # Verify actuals file exists for current period
+          if ls data/actuals/actuals-*.csv 1>/dev/null 2>&1; then
+            echo "Actuals files found:"
+            ls -la data/actuals/actuals-*.csv
+          else
+            echo "WARNING: No actuals files found in data/actuals/"
+            echo "Please place actuals CSV for period $PERIOD in data/actuals/"
+            exit 1
+          fi
+          echo "$PERIOD" > data/.current-period
+          echo "Actuals ready for processing."
+      cwd_mode: project_root
+      timeout_secs: 30
